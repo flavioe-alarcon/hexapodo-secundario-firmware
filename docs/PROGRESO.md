@@ -107,32 +107,29 @@
   - *Nota de coherencia (HOME2 vs. HOME3):* El informe `d929673` analizó `HOME2` (resolviendo el condicionamiento cinemático respecto al Cero URDF), pero físicamente en campo el robot primario evolucionó a `HOME3` (Cap. 7 y Sec. 14 de `CONTEXTO_TESIS.md`) para reducir el brazo de palanca de $153\text{ mm}$ a $36\text{–}37\text{ mm}$ y evitar sobrecarga de torque en los MG996R.
 - **Control en Cascada del Secundario (ya presente en Cap. 7):** Funciones de transferencia identificadas ($G_{21}, G_{22}, G_{10}, G_{20}$) y controladores continuos ($PI_{\text{current}}, PI_{\text{vel}}, PI_{\text{pos}}$).
 - **Potencia del Primario (ya presente en Cap. 6):** Energía requerida ($43.56\text{ Wh}$) y capacidad mínima ($3924\text{ mAh}$).
+- **Sensado Ambiental y Filtrado Digital — MiCS-5524 y MQ-9 (integrado el 24/11/2026):**
+  - **Capítulo 3 (`capitulo3NEW1.tex`, Sec. 3.2.1):** Ley de potencias de Wolkenstein--Clifford ($C = A(R_s/R_0)^B$), despeje log-log de $(A, B)$, divisor resistivo, ecuación cerrada $V_{\text{out}} \to \text{ppm}$, indicadores $\text{Ratio}_{\text{asc}}$ e $I_{\text{gas}}$, sustento de calibración *zero-gas reference* (Bârsan & Weimar 2001; Burgués & Marco 2018/2020) y formulación de 2 ramas paralelas de filtrado (Mediana móvil $N$ y EMA $\alpha$).
+  - **Capítulo 6 (`capitulo6NEW1.tex`, Sec. 6.2):**
+    - *Primario (MQ-9 + Arduino Nano):* Alimentación continua a $5.00\text{ V}$, $R_L = 10.0\text{ k}\Omega$, calibración en aire limpio con $M=250$ y $(R_s/R_0)_{\text{aire}}=9.80$, constantes del datasheet ($\text{CO}$: $A=599.65, B=-2.244$, rango $10\text{–}1000\text{ ppm}$; Etanol: $A=7630.00, B=-2.322$, rango $1000\text{–}5000\text{ ppm}$), ecuaciones $V_{\text{out}} \to \text{ppm}$, filtrado Mediana ($N=5$) + EMA ($\alpha=0.20$), persistencia EEPROM y tara basal sin banda muerta rígida.
+    - *Secundario (MiCS-5524 + ESP32-S3):* Depuración de matriz morfológica (solo MiCS-5524 para $\text{CO}$ y etanol), calibración basal unipuntual $R_0$ en aire limpio ($M=30$), constantes del datasheet SGX 1084 ($\text{CO}$: $A=4.41, B=-1.187$, rango $1\text{–}1000\text{ ppm}$; Etanol: $A=1.60, B=-1.549$, rango $10\text{–}500\text{ ppm}$), ecuaciones $V_{\text{out}} \to \text{ppm}$, límite de saturación eléctrica del ADC ($R_{s,\min}=484.9\,\Omega$ a $3.142\text{ V}$) y filtros paralelos ($N=5$, $\alpha=0.20$) para régimen *stop-and-measure*.
+  - **Capítulo 7 (`capitulo7NEW1.tex`):**
+    - *Secundario (MiCS-5524):* Calibración basal en aire limpio ($R_0 \in \{3.93, 4.45, 5.22\}\text{ k}\Omega$), tabla comparativa de las 2 ramas paralelas frente a señal cruda, gráfica experimental hasta saturación del ADC en $3.142\text{ V}$ y recuperación sin histéresis.
+    - *Primario (MQ-9, integrado 29/11/2026 en commit `d53c8a8`):* Subsección `subsec:resultados_gas_primario` con comparativa de filtros a $5\text{ cm}$ (Raw $2.77\text{ ppm}$, Media $2.70\text{ ppm}$, EMA $2.61\text{ ppm}$) y ensayos de etanol a $5$, $10$ y $15\text{ cm}$ ($17.1\text{ ppm}$ / $0.184\text{ V}$, $2.9\text{ ppm}$ / $0.162\text{ V}$, $4.7\text{ ppm}$ / $0.165\text{ V}$) explicando la relación potencial $V_{\text{out}} \to \text{ppm}$ y la advección a $15\text{ cm}$.
 
-### 2. Ecuaciones y modelos pendientes por añadir (Total: 21 + PnP)
-1. **Subsistema Mecánico y Locomoción (4 pendientes):**
-   - Cinemática directa e inversa instanciada del **Hexápodo Secundario** ($L_1=30\text{ mm}, L_2=60\text{ mm}, L_3=90\text{ mm}$).
-   - Margen de Estabilidad Estática (ESM) en polígono de apoyo trípode (incluyendo efecto de pendiente del $12\%$).
-   - Generador de trayectoria en fase de oscilación (*swing*: curva quíntica / cicloide / Bézier).
-   - Cálculo de torque estático en peor caso ($\tau_{\text{femur, max}}$) justificando tanto el paso a **HOME3** en el Primario ($0.46\text{ N}\cdot\text{m}$ vs. $1.89\text{ N}\cdot\text{m}$ en HOME2) como la selección del N20 ($0.0765\text{ N}\cdot\text{m}$) en el Secundario.
-2. **Subsistema de Control en Cascada — Secundario (5 pendientes en Cap. 3 y Cap. 6):**
-   - Modelo electromecánico canónico del motor DC con reductora.
-   - Arquitectura acoplada del triple lazo en cascada.
-   - Ecuación en diferencias del controlador PI discreto con *anti-windup* ($1\text{ kHz}, 100\text{ Hz}, 50\text{ Hz}$).
-   - Conversión de pulsos de encoder magnético por periférico PCNT a ángulo y velocidad (cuadratura $\times 4$, reducción $1:300$).
-   - Conversión de corriente por espejo `IPROPI` del puente H DRV8876.
-3. **Subsistema de Sensado Ambiental y Señales — MiCS-5524 y MQ-9 (7 pendientes en Cap. 3, 6 y 7):**
-   - Ley de potencias de quimisorción (Wolkenstein--Clifford: $R_s/R_0 = A \cdot C^{-B}$).
-   - Ecuación del divisor de voltaje y despeje de $R_s$.
-   - Inferencia analítica de concentración $C(\text{ppm})$ (con constantes empíricas en MQ-9 y formulación paramétrica en MiCS-5524).
-   - Proporción ascendente $R_0/R_s$ e intensidad porcentual $I_{\text{gas}} = (1 - R_s/R_0)\times 100\%$.
-   - Filtro digital de mediana móvil ($N=5$).
-   - Filtro exponencial IIR (EMA, $\alpha = 0.20$).
-   - Calibración dinámica *Zero-Gas Reference* ($R_0$) en aire limpio.
-4. **Subsistema de Navegación, Percepción y Cooperación — Primario / UVC (3 pendientes + PnP):**
-   - Ecuaciones de predicción, ganancia y actualización del Filtro de Kalman Extendido (EKF - `robot_localization`).
-   - Modelo cinemático de odometría en el plano $(\dot{x}, \dot{y}, \dot{\theta})$.
-   - Modelo *Pinhole* de proyección 3D (Orbbec Gemini 2 y cámara UVC monocular).
-   - *(Adicional según alcance)* Formulación PnP-RANSAC de relocalización cooperativa 2D-to-3D (documentada en `CONTEXTO_TESIS.md` Sec. 13.2).
-5. **Subsistema Eléctrico y Potencia (2 pendientes):**
-   - Balance de potencia y autonomía del Hexápodo Secundario (18 N20 + 6 ESP32 + ESP32-S3 + cámara UVC + calefactor MiCS-5524).
-   - Eficiencia y disipación térmica en reguladores Buck DC-DC y LDO.
+### 2. Ecuaciones y modelos integrados en el cierre técnico (26/11/2026) y apartados reservados
+1. **Subsistema Mecánico y Locomoción (Integrado en Cap. 3, Cap. 6 y Cap. 7):**
+   - Cinemática directa e inversa cerrada del **Hexápodo Secundario** (nominal $30:60:110\text{ mm}$ y geometría CAD exacta de `ROBOT_ESAMBLE_alfred_mejorado`: $L_1=50.00\text{ mm}$, $h_1=6.05\text{ mm}$, $d=-0.071\text{ mm}$, $L_2=60.00\text{ mm}$, $L_3=104.42\text{ mm}$, $\gamma=20.38^\circ$, orígenes de montaje $J_0$ de las 6 patas y límites $\pm 90^\circ$), más validación numérica en Cap. 7 ($\le 0.001\text{ mm}$ vs. Fusion, $\le 4\times 10^{-12}\text{ rad}$ en $20{,}000$ poses).
+   - Margen de Estabilidad Estática (ESM) en polígono trípode (Cap. 3 y Cap. 6): instanciado en `HOME3` del Primario ($S_{\text{ESM}}(0)=74.04\text{ mm}$, $z_{\text{CoM}}=90\text{ mm}$, $S_{\text{ESM}}(12\%)=63.24\text{ mm}$). *Apartado reservado en Cap. 6 para $z_{\text{CoM}}$ y apoyos del Secundario.*
+   - Generador de trayectoria de balanceo (*swing*: escalado quíntico + curva de Bézier cúbica en Cap. 3 y Cap. 6 con $h_{\text{lift, prim}}=12.0\text{ cm}$). *Apartado reservado en Cap. 6 para $h_{\text{lift, sec}}$ experimental.*
+   - Par estático en peor caso (Cap. 6): Primario ($m_1=3.6\text{ kg}$): justifica migración `HOME2` ($1.804\text{ N}\cdot\text{m} > 0.98\text{ N}\cdot\text{m}$) $\to$ `HOME3` ($0.430\text{ N}\cdot\text{m}$); Secundario ($m_2=1.5\text{ kg}$ frente a $\tau_{\text{stall}}=0.127\text{ N}\cdot\text{m}$ de Pololu HPCB $100:1$): brazo crítico $l_{f,\max}=25.9\text{ mm}$.
+2. **Subsistema de Control en Cascada — Secundario (Integrado en Cap. 3, Cap. 6 y Cap. 7):**
+   - Modelo electromecánico DC, leyes discretas PI con anti-saturación y asignación de polos en Cap. 3.
+   - Conversión `PCNT` ($2800\text{ cuentas/rev}$, ventana $20\text{ ms}$), sensado `IPROPI` ($3.0\text{ V/A}$, $I_{\text{TRIP}}=1.1\text{ A}$), envolvente trapezoidal `PLIMIT`, compensaciones `FRICI`/`FRICB`/`FMAP`/`GRAV`/`GRAV2`, `dither` ($\pm 10\%$ a $80\text{ Hz}$), tabla de ganancias en `MOD_DRV` (Cap. 6) y tabla de frecuencias de cruce/MF (Cap. 7).
+3. **Subsistema de Navegación, Percepción y Cooperación — Primario / UVC (Integrado en Cap. 3 y Cap. 6):**
+   - Odometría planar, filtro propioceptivo de 9 estados + EKF (`robot_localization`), modelo *Pinhole* con matriz $\mathbf{K}$ simbólica de la cámara UVC y formulación **PnP-RANSAC** para relocalización cooperativa 2D-to-3D.
+4. **Subsistema Eléctrico y Potencia — Secundario (Integrado preliminarmente + apartado reservado en Cap. 6):**
+   - Presupuesto preliminar de potencia ($120.9\text{ W}$ / $150\text{ W}$ diseño, $I_{\text{bat}}\approx 11.6\text{ A}$ en $4\text{S}$) y regulación `PCBicho` $6\times\text{MP1584}$ + `AP63205` + `TLV75733P`. *Apartado reservado para modelo/capacidad/autonomía de batería $4\text{S}$ y mediciones térmicas.*
+5. **Actualización de Sensado de Gases, NVS, Banda Muerta $3\sigma$ y Citas DSP (26–30/11/2026):**
+   - **Overleaf (`main`, commits `b553b1d` y `042041e`):** Se añadieron en Cap. 3 el criterio $3\sigma$ de ruido basal/LOD (`Currie1995_IUPAC`, `BurguesMarco2018_LOD`) y las citas DSP para mediana móvil (`GallagherWise1981_Median`) y filtro IIR EMA (`OppenheimSchafer2010_DSP`, `Burgues2020_GasMapping`); en Cap. 6 la persistencia NVS (`Preferences.h`), banda muerta del 8% ($R_s/R_0 \ge 0.92$) y telemetría híbrida (`UDP:5005` + `HTTP:80`); y en Cap. 7 la validación experimental de NVS ($R_0 = 2496.4\,\Omega$, $V_{\text{clean}} \approx 1.24\text{ V}$) y supresión de falsas alarmas a $0.0~\mathrm{ppm}$.
+   - **Firmware y Herramientas:** Firmware solo-Serial anti-*Brownout* en `COM12` (`firmware_mics5524_serial.ino`, NVS `R0 = 2235.2` $\Omega$), respaldo en Arduino Nano (`COM15`, EEPROM), limpiador/graficador estilo MATLAB (`graficar_csv_gas_recortado.py`) y comparador EMA (`comparar_csv_ema.py`).
+6. **Pendientes experimentales de campo/laboratorio:** Resultados gráficos del MQ-9 en Cap. 7 y completado de los 4 apartados reservados conforme se midan físicamente.
