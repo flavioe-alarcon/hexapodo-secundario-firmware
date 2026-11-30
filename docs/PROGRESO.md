@@ -80,6 +80,11 @@
     - Tablero TUI para consola SSH en Raspberry Pi 5 (`monitor_hexapodo.py`) con control interactivo por teclado (`[L]` para luz, `[C]` para calibrar $R_0$).
     - Validación de enlace multirred en laptop mediante adaptador USB TP-Link TL-WN725N (6 ms de latencia al RPi 5 sin perder internet en la tarjeta interna).
     - Operación móvil autónoma validada alimentado por banco de baterías USB portátil.
+  - **Herramientas de Graficación y Análisis de Ensayos Integrados (Python y MATLAB - 29/11/2026):**
+    - Implementación de [`graficar_camara_gas.py`](file:///c:/Users/ASUS/OneDrive/Escritorio/Todo/Propio/Agentes_Antigravity/RedaccionTesis/pruebas/integradas_camara_gas/graficar_camara_gas.py) y lanzadores de un clic [`iniciar_graficador_camara_gas.bat`](file:///c:/Users/ASUS/OneDrive/Escritorio/Todo/Propio/Agentes_Antigravity/RedaccionTesis/pruebas/integradas_camara_gas/iniciar_graficador_camara_gas.bat) y [`graficar_datos_camara_gas.bat`](file:///c:/Users/ASUS/OneDrive/Escritorio/Todo/Propio/Agentes_Antigravity/RedaccionTesis/graficar_datos_camara_gas.bat).
+    - Detección universal de formatos de telemetría: visor en PC (`telemetria_camara_gas_*.csv`, 20 Hz) y supervisor en RPi 5 (`registro_mision_hexapodo.csv`, 5 Hz).
+    - Generación de figuras analíticas de 3 paneles a 300 DPI (`*_analisis.png`) para el Capítulo 7 de Resultados.
+    - Script equivalente en MATLAB [`graficar_camara_gas.m`](file:///c:/Users/ASUS/OneDrive/Escritorio/Todo/Propio/Agentes_Antigravity/RedaccionTesis/pruebas/integradas_camara_gas/graficar_camara_gas.m) con selector `uigetfile`, `yyaxis` y sincronización `linkaxes`.
   - **Formulación del Subsistema de Relocalización Visual Cooperativa 2D-to-3D:**
     - Arquitectura multi-agente diseñada: El robot secundario se localiza en el mapa 3D previo del primario (`hexapod_mapa.db` de RTAB-Map) mediante emparejamiento de características 2D (cámara UVC) con landmarks métricos 3D (Orbbec Gemini 2) y resolución de pose 6-DoF mediante optimización PnP-RANSAC.
 

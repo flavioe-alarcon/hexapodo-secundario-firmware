@@ -600,8 +600,150 @@ Para el desarrollo y defensa de la tesis, se establece como **método oficial y 
    - **Bârsan & Weimar (2001, *Journal of Electroceramics*):** Demuestran que en semiconductores de $\text{SnO}_2$, la pendiente logarítmica $B$ de la ley de potencias depende únicamente de la cinética estequiométrica superficial y permanece invariante entre sensores del mismo modelo; toda la dispersión de fabricación ($2\text{ k}\Omega - 20\text{ k}\Omega$) recae sobre el factor de escala basal $R_0$.
    - **Burgués & Marco (2018, *Sensors and Actuators B: Chemical*):** Establecen que en robótica móvil de inspección, la calibración de línea base en aire limpio (*Zero-Gas Reference*) al inicio de cada misión cancela la dispersión geométrica del lote y compensa la deriva por temperatura y humedad ambiental del entorno de operación, permitiendo aplicar directamente las curvas características del fabricante sin requerir cámaras herméticas de laboratorio.
 
+---
+
+## 16. Defensa Teórica del Sensado de Gases, Auditoría MQ-9 vs. MiCS-5524 y Filtrado Híbrido en Cascada
+
+### 16.1 Arquitectura Real de Filtrado Digital en Cascada (Verificada en Firmware y Sincronizada en Overleaf)
+- **Hallazgo y corrección documental (29/11/2026):** Se verificó en los tres firmwares activos (`V2_firmware_esp32_camara_gas_luz.c`, `firmware_mics5524.ino` y `firmware_mq9_corriente_nano.ino`) que los filtros no operan en ramas paralelas independientes, sino en **cascada (serie)**:
+  $$y_{\text{med}}[k] = \operatorname{mediana}\!\bigl(x[k], \dots, x[k-N+1]\bigr), \qquad y_{\text{ema}}[k] = \alpha \, y_{\text{med}}[k] + (1 - \alpha) \, y_{\text{ema}}[k-1]$$
+- **Justificación de parámetros ($N = 5$, $\alpha = 0.20$ a $f_s = 20\text{ Hz}$, $T_s = 50\text{ ms}$):**
+  - **Mediana móvil ($N = 5$):** Ventana impar mínima que rechaza hasta 2 picos impulsivos consecutivos (Wi-Fi/conmutación) antes de que entren al filtro lineal IIR (*Gallagher & Wise, 1981*), conservando $97.0\%$ de la cresta con retardo $\approx 200\text{ ms}$ ($< 2\text{ cm}$ a $8\text{ cm/s}$).
+  - **EMA ($\alpha = 0.20$):** Pasabajos IIR de primer orden de costo $O(1)$ (*Oppenheim & Schafer, 2010*) con constante de tiempo $\tau \approx T_s (1 - \alpha)/\alpha = 0.20\text{ s}$ ($\ll t_{90} \approx 2\text{ s}$) y asentamiento práctico $\sim 1.0\text{ s}$, cubierto por la pausa de *stop-and-measure*; reduce el rizado en $-83.6\%$ ($\sigma_{\Delta V} = 4.96\text{ mV}$).
+  - **Doble salida útil en telemetría:** Aunque se ejecuten en cascada, el firmware expone tanto `v_med` (detección rápida en avance) como `v_ema` (cálculo estable de ppm en parada).
+- **Sincronización en Overleaf (commit `84e6105` en `main`):** Se actualizaron con redacción académica natural (`capitulo3NEW1.tex`, `capitulo6NEW1.tex` y `capitulo7NEW1.tex`, incluyendo `tab:comparativa_filtros_mics5524` y `fig:secundario_gas_mics5524`), eliminando toda referencia a "ramas paralelas".
+
+### 16.2 Auditoría de Distribución por Robot e Inventario de Figuras de Sensores de Gas
+- **Asignación de sensores:** **MQ-9** corresponde al **Hexápodo Primario** (Arduino Nano $\to$ Serial USB $115200\text{ bps}$ $\to$ Raspberry Pi 5); **MiCS-5524** corresponde al **Hexápodo Secundario** (ESP32-S3 $\to$ Wi-Fi STA/UDP puerto `5005` a $20\text{ Hz}$ $\to$ Raspberry Pi 5).
+- **Estado actual en la tesis:**
+  - **Cap. 6 (Diseño Tecnológico):** Ambos sensores están documentados (MQ-9 como `\paragraph` y MiCS-5524 como `\subsubsection`; pendiente opcional igualar jerarquía a `\subsubsection`).
+  - **Cap. 7 (Resultados Preliminares):** El $100\%$ de los resultados experimentales de gas pertenecen al **MiCS-5524 (Secundario)**; el **Primario (MQ-9)** no tiene aún subsección ni gráfica de resultados (coherente con Cap. 10, donde su calibración experimental figura como pendiente).
+- **Inventario de imágenes de sensores:**
+  - **En Overleaf (`tesis_overleaf/images/`) — 3 figuras (todas del MiCS-5524 / Secundario):**
+    1. `secundario_gas_mics5524.png` (`fig:secundario_gas_mics5524`): Registro en tiempo real ($R_0 = 4.45\text{ k}\Omega$, $R_L = 820\,\Omega$) con señal cruda, mediana y EMA en cascada hasta saturación del ADC ($3.142\text{ V}$).
+    2. `secundario_gas_filtros_10cm.jpg` (`fig:secundario_gas_filtros_10cm`): Respuesta temporal de $37\text{ s}$ ante pulsos a $10\text{ cm}$.
+    3. `secundario_gas_distancias.jpg` (`fig:secundario_gas_distancias`): Comparativa EMA a $5$, $10$ y $15\text{ cm}$ ($25\text{ s}$).
+  - **Fuera de Overleaf (`pruebas/sensor_gas/firmware_mq9_corriente_nano/`) — 2 figuras analíticas del MQ-9 (Primario):**
+    1. `fig1_curva_sensibilidad_mq9_original.png` (curva del datasheet).
+    2. `grafica_regresion_mq9_datasheet.png` (ajuste log-log de constantes $A, B$).
+
+### 16.3 Puntos Clave de Defensa Oral del Subsistema de Gases
+1. **Física MOX ($\text{SnO}_2$):** Quimisorción de $\text{O}_2$ a $\sim 300\,^\circ\text{C}$, caída de $R_s$ ante gases reductores y ley de Wolkenstein-Clifford $R_s/R_0 = A \cdot C^{-B}$.
+2. **Transducción y saturación:** Divisor resistivo ($R_L = 820\,\Omega$ en MiCS-5524; $R_L = 10\text{ k}\Omega$ en MQ-9); saturación eléctrica del ADC ESP32-S3 en $3.142\text{ V}$ ($R_{s,\min} \approx 485\,\Omega$) frente a saturación química del datasheet.
+3. **Comunicación entre robots:** Red autónoma con RPi 5 como Hotspot (`10.42.0.1`) y ESP32-S3 en modo STA (`10.42.0.53`); **UDP puerto `5005`** ($20\text{ Hz}$, $\sim 50\text{ B}$, latencia $< 5\text{ ms}$) para gas, **TCP puerto `81`** para video MJPEG, **HTTP puerto `80`** para `/calibrate` y `/light`; puente ROS 2 en `/secondary_robot/gas_telemetry` y `/secondary_robot/safety_alert` + caja negra CSV a $5\text{ Hz}$ (coordinación débil/supervisada, sin proyección 3D automática aún).
+4. **Defensa metrológica y preguntas frecuentes:** *Zero-Gas Reference* (*Bârsan & Weimar, 2001*; *Burgués & Marco, 2018*), alcance de alerta temprana (*screening* bajo D.S. N° 024-2016-EM: $< 25$, $25\text{--}100$, $> 100\text{ ppm}$ $\text{CO}$) vs. análisis forense, uso de etanol en laboratorio por seguridad (criterio 6.1), sensibilidad cruzada reconocida como limitación MOX y *clamp* seguro ($0.05\text{--}3.10\text{ V}$) ante desconexión.
+
+---
+
+## 16. Actualización de Diapositivas de Sustentación y Recursos Gráficos (29/11/2026)
+
+Esta sección registra los textos finales, cifras verificadas para defensa ante el jurado, convenciones de diseño y ecuaciones renderizadas para la presentación en Google Slides (`.PPTX`).
+
+### 16.1 Diapositiva 2 — Problemática (Alineada con `capitulo1NEW1.tex`)
+- **Cambios clave respecto a la versión anterior:**
+  - Se retiró la cifra desactualizada de *147 víctimas mortales (2015–2020)* porque ya no figura en el informe actual en Overleaf.
+  - Se amplió el alcance de solo minería subterránea a **espacios confinados, galerías subterráneas, túneles reducidos, recintos industriales y estructuras colapsadas tras sismos o incendios**.
+  - Se incorporaron los umbrales críticos ($\text{O}_2 < 19.5\%$, límite ocupacional de $\text{CO} = 25\text{ ppm}$ frente a concentraciones letales $\ge 1200\text{ ppm}$), las normas (**D.S. N° 024-2016-EM**, **OSHA 29 CFR 1910.146**, **NFPA 350**), y la brecha operativa del monitoreo manual a pie con detectores portátiles.
+- **Cifras verificadas de siniestralidad para respuesta ante el jurado:**
+  - **Perú (mayo de 2023, citado en Overleaf como `MINEM_Yanaquihua_2023`):** **27 trabajadores fallecidos** por asfixia e intoxicación aguda por $\text{CO}$ en el socavón *Esperanza I* de la unidad minera **Yanaquihua** (Condesuyos, Arequipa).
+  - **Perú (2024–2025, contexto verbal MINEM/OSINERGMIN):** ~15–17 fallecidos totales/año en gran y mediana minería formal, mientras que los eventos múltiples por gaseamiento persisten en pequeña minería y minería artesanal.
+  - **Internacional — Espacios confinados fuera de minería (2011–2018, respaldo verbal BLS/NIOSH/OSHA):** **1,030 trabajadores fallecidos** en EE. UU. (~129/año), donde hasta un **60 %** de las víctimas en espacios confinados corresponden a rescatistas que ingresan sin verificar la atmósfera.
+- **Pregunta de formulación de cierre:**
+  > *¿Cómo realizar el mapeo espacial y la verificación previa de gases tóxicos en zonas ciegas, inestables o de sección reducida sin exponer al personal humano a ingresar en ellas?*
+
+### 16.2 Diapositiva de Requerimientos Mecánicos (Alineada con Tabla 6.1 de `capitulo6NEW1.tex`)
+- **Estructura de lámina (2 columnas):**
+  - **Izquierda (3 ejes bajo ISO/IEC/IEEE 29148):** Geometría y acceso (`REQ-MEC-01` a `02`), Dinámica y locomoción (`REQ-MEC-03` a `05`), Manufactura y costo (`REQ-MEC-06` a `07`, enlazando a la matriz VDI 2225).
+  - **Derecha (tabla simplificada de 4 columnas):** `Código` | `Parámetro` | `Valor límite` | `Aplica` (omitiendo la 5.ª columna descriptiva larga para legibilidad).
+- **Errata detectada pendiente de corregir en Overleaf:** En `tesis_overleaf/secciones/capitulo6NEW1.tex` (línea 13) el párrafo introductorio indica *"en diez requerimientos"*, pero la Tabla 6.1 contiene **siete** (`REQ-MEC-01` a `REQ-MEC-07`, como señala la línea 44).
+
+### 16.3 Diapositiva 8 — Marco Teórico: Detección de gases y conversión de V a ppm
+- **Texto aprobado:**
+  > *Ante gases reductores, la capa semiconductora ($\text{SnO}_2$) disminuye su resistencia $R_s$, variación que un divisor de tensión con $R_L$ convierte en un voltaje medible $V_{\text{out}}$. Al combinar este divisor con la ley potencial de Wolkenstein–Clifford (normalizada respecto a aire limpio, $R_0$), se obtiene la conversión directa de $V_{\text{out}}$ a concentración en $\text{ppm}$ [7].*
+- **Nota para defensa oral:** Al aumentar el gas, baja $R_s$ y sube $V_{\text{out}}$; como el exponente $B < 0$, al disminuir el cociente $(V_{CC} - V_{\text{out}})/V_{\text{out}}$ elevado a una potencia negativa, la concentración $C(\text{ppm})$ aumenta.
+- **Ecuaciones PNG transparentes generadas (400 DPI, estilo Cambria):**
+  - `docs/ecuaciones_diapo/ec1_wolkenstein.png` — $C(\mathrm{ppm}) = A \cdot (R_s / R_0)^B$
+  - `docs/ecuaciones_diapo/ec2_divisor.png` — $V_{\mathrm{out}} = V_{CC}\left(\frac{R_L}{R_s + R_L}\right)$
+  - `docs/ecuaciones_diapo/ec3_final.png` — $C(\mathrm{ppm}) = A \cdot \left[\frac{R_L}{R_0}\left(\frac{V_{CC} - V_{\mathrm{out}}}{V_{\mathrm{out}}}\right)\right]^B$
+
+### 16.4 Diapositiva 9 — Marco Teórico / Metodológico: Filtro de señales (Agnóstico a componentes)
+- **Regla aplicada:** Se omitieron referencias específicas de hardware/diseño (`Wi-Fi`, microcontrolador, $N=5$, $\alpha=0.20$) para mantener consistencia con el Marco Teórico/Metodológico (los valores sintonizados van en Diseño Tecnológico, Cap. 6).
+- **Texto aprobado:**
+  > *La señal digitalizada de sensores ambientales suele arrastrar picos impulsivos por interferencias electromagnéticas y ruido térmico de convección. Para atenuarlos con bajo costo computacional en sistemas embebidos, se plantea un filtrado híbrido en cascada: primero una mediana móvil que suprime valores atípicos preservando escalones reales durante el avance [8], seguida de un filtro exponencial (EMA, IIR de primer orden de costo $O(1)$) que estabiliza la lectura en maniobras stop-and-measure [9]. Finalmente, se establece una zona muerta $3\sigma$ (criterio IUPAC) para evitar falsas alarmas por deriva basal [10].*
+- **Ecuaciones PNG transparentes generadas (400 DPI, estilo Cambria):**
+  - `docs/ecuaciones_diapo/ec4_mediana.png` — $y_{\mathrm{med}}[k] = \mathrm{mediana}(x[k], x[k-1], \dots, x[k-N+1])$
+  - `docs/ecuaciones_diapo/ec5_ema.png` — $y_{\mathrm{ema}}[k] = \alpha \cdot y_{\mathrm{med}}[k] + (1 - \alpha) \cdot y_{\mathrm{ema}}[k-1]$
+  - `docs/ecuaciones_diapo/ec6_lod_3sigma.png` — $\Delta_{\mathrm{LOD}} = 3\,\sigma_{\mathrm{basal}}$
+- **Referencias asociadas (`referencias_clean.bib`):** `[8]` Gallagher & Wise (1981, *IEEE Trans. ASSP*); `[9]` Oppenheim & Schafer (2010) y Burgués et al. (2020, *Sens. Actuators B*); `[10]` Currie / IUPAC (1995) y Burgués, Jiménez-Soto & Marco (2018, *Anal. Chim. Acta*).
 
 
 
 
 
+
+
+
+
+---
+
+## 16. Validación Estructural por Elementos Finitos (FEA) de las Extremidades y Sustento de Requerimientos Mecánicos
+
+### 16.1 Justificación del Enfoque Cuasi-Estático (Número de Froude)
+Dado que la locomoción del hexápodo secundario ocurre a baja velocidad ($v \le 0.08\text{ m/s}$, $L_{\text{pata}} \approx 0.15\text{ m}$), el número de Froude resulta:
+$$Fr = \frac{v^2}{g \cdot L_{\text{pata}}} = \frac{(0.08)^2}{9.81 \times 0.15} \approx 0.0043 \ll 1$$
+Esto demuestra que las fuerzas gravitatorias del cuerpo dominan ($> 99\%$) sobre las fuerzas inerciales propias de los eslabones ($\approx 0.006\text{ N}$). Bajo la directriz **VDI 2206**, el dimensionamiento estructural se valida mediante análisis estático lineal con factor de amplificación dinámica $k_d = 1.50$ sobre 3 puntos de apoyo simultáneos (marcha en trípode):
+$$F_z = k_d \cdot \frac{M_{\text{total}} \cdot g}{3}$$
+
+### 16.2 Propiedades Conservadoras de Materiales FDM (Fusion 360 / SimScale)
+Para reflejar la anisotropía entre capas de la impresión 3D FDM (3 perímetros), se adoptan propiedades mecánicas equivalentes conservadoras en lugar de las de plástico inyectado virgen:
+
+| Material FDM | Densidad ($\rho$) | Módulo de Young ($E$) | Poisson ($\nu$) | Límite elástico ($\sigma_y$) | Resistencia tracción (UTS) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **PLA (FDM)** | $1.24\text{ g/cm}^3$ | $2700\text{ MPa}$ | $0.36$ | **$30.0\text{ MPa}$** | $40.0\text{ MPa}$ |
+| **PETG (FDM)** | $1.27\text{ g/cm}^3$ | $2100\text{ MPa}$ | $0.38$ | **$35.0\text{ MPa}$** | $45.0\text{ MPa}$ |
+
+*(En Autodesk Fusion, al no existir PETG por defecto, se replica duplicando `Plástico PET` en Favoritos y editando las propiedades mecánicas anteriores).*
+
+### 16.3 Resultados Comparativos de Simulación FEA
+
+#### A. Hexápodo Primario (SimScale — PLA, arquitectura *Chipo*)
+- **Tensión de Von Mises máxima:** **`19.73 MPa`** (localizada en la zona distal de apoyo / cavidad del sensor de contacto), valor físicamente realista sin singularidades numéricas.
+- **Factor de Seguridad mínimo:** **`FS = 1.52`** frente a PLA FDM conservador ($\sigma_y = 30\text{ MPa}$) y **`FS = 2.53`** frente a PLA estándar ($\sigma_y = 50\text{ MPa}$).
+- **Distribución nominal (escala acotada `0 – 2 MPa`):** Más del `95 %` del volumen estructural (coxa, tibia y cuerpo del fémur) opera por debajo de **`1.2 MPa`** ($FS_{\text{nominal}} > 25$). Las concentraciones localizadas ($> 2\text{ MPa}$) se ubican en la punta distal y en el anillo articular fémur–tibia.
+
+#### B. Hexápodo Secundario — Comparación de Posturas (Fusion 360 — Diseño 2, `8.0 N` vertical `+Z`)
+| Parámetro | **Diseño 2 Extendida** | **Diseño 2 Retraída** | **Diseño 1 (ABS, `20 N` sobrecarga)** |
+| :--- | :---: | :---: | :---: |
+| **Material de simulación** | Plástico PET ($\sigma_y = 54.4\text{ MPa}$) | Plástico PET ($\sigma_y = 54.4\text{ MPa}$) | Plástico ABS ($\sigma_y = 20.0\text{ MPa}$) |
+| **Carga vertical aplicada** | $8.00\text{ N}$ (`Radio 0.336 mm`) | $8.00\text{ N}$ (`Radio 0.336 mm`) | $20.00\text{ N}$ (en coxa) |
+| **Desplazamiento máx. ($\delta_{\max}$)** | **$19.01\text{ mm}$** | **$11.18\text{ mm}$** (`-41.2 %`) | $18.67\text{ mm}$ |
+| **Rigidez equivalente ($F/\delta$)** | **$0.421\text{ N/mm}$** | **$0.715\text{ N/mm}$** (`+70 %`) | $1.071\text{ N/mm}$ (postura vertical) |
+| **Von Mises máx.** | $435.21\text{ MPa}$ *(singularidad)* | $497.48\text{ MPa}$ *(singularidad)* | $30.04\text{ MPa}$ |
+| **Factor de seguridad mín.** | $0.125$ *(en arista fija)* | $0.109$ *(en arista fija, malla 10 %)* | $0.666$ |
+
+- **Conclusión estructural (Diseño 2):** Retraer la pata reduce la deflexión distal en **41.2 %** y aumenta la rigidez en **70 %** al acortar el brazo de palanca horizontal. El cuerpo de tibia, fémur y coxa trabaja en zona azul de baja tensión; los picos $> 400\text{ MPa}$ corresponden a singularidades numéricas en aristas vivas de la coxa/contactos rígidos *Fijado* (confirmado al comprobar que el pico no varió al cambiar el radio de carga y aumentó al refinar el tamaño mínimo de malla de 20 % a 10 %).
+- **Nota de coherencia para defensa:** Un empuje vertical de $8\text{ N}$ a un brazo de $0.10 - 0.15\text{ m}$ implica un momento de $0.8 - 1.2\text{ N}\cdot\text{m}$, superior al $\tau_{\text{stall}} = 0.0765\text{ N}\cdot\text{m}$ de referencia del N20; debe contextualizarse como prueba de sobrecarga estructural o revisarse el valor de $\tau_{\text{stall}}$ real de la reductora en los requerimientos.
+
+### 16.4 Sustento Técnico de los 7 Requerimientos Mecánicos (`capitulo6NEW1.tex`, ISO/IEC/IEEE 29148)
+1. **`REQ-MEC-01` (Envergadura `< 0.50 m` Prim., `≤ 0.30 m` Sec.):** Paso peatonal minero mínimo de $1.0\text{ m}$ (D.S. N° 024-2016-EM) para giro holgado del primario, y envolvente compacta del secundario para oquedades y grietas estrechas.
+2. **`REQ-MEC-02` (Huella del chasis `≤ 120 × 90 mm`, Sec.):** Compromiso mínimo para alojar las 6 placas modulares ESP32 + ESP32-S3 + batería sin superar los `30 cm` totales ni causar colisiones entre patas.
+3. **`REQ-MEC-03` (Masa `≤ 3.5 kg` Prim., `≤ 1.2 kg` Sec.; patas `< 45 %`):** Capacidad portante en marcha trípode (3 apoyos), autonomía de 1 hora y control del centro de masa/pares inerciales durante la fase de balanceo (*swing*).
+4. **`REQ-MEC-04` (Margen de par articular $\tau_{\text{op}} \le 70\%$ de $\tau_{\text{stall}}$):** Reserva de 30 % de torque libre para evitar saturación térmica, bloqueo de actuadores o disparo del límite de corriente del driver (`DRV8876`).
+5. **`REQ-MEC-05` (Separación `≥ 25 mm`, pendiente `≥ 8.7 %` / `5°`, $\dot{q}_{\max} \le 2.0\text{ rad/s}$):** Cero autocolisiones entre patas, estabilidad estática verificable en rampa de laboratorio y operación en régimen cuasi-estático ($Fr \ll 1$) sin vibraciones que degraden el SLAM.
+6. **`REQ-MEC-06` (Tolerancia de fabricación `± 0.2 mm`):** Precisión alcanzable en FDM calibrada para ajuste concéntrico de ejes D de 3 mm, bujes, horns y pernos M3 sin holguras excesivas ni fractura por interferencia.
+7. **`REQ-MEC-07` (Costo de estructura `≤ S/ 75.00 PEN` por plataforma):** Techo de 15 % del presupuesto base (~1 bobina de filamento), asegurando bajo costo para pequeña minería y reposición rápida de piezas en `< 24 h`.
+
+---
+
+## 17. Presentación de Sustentación, Auditoría de Diapositivas y Guiones Orales (30/11/2026)
+
+- **Documento maestro de guiones y revisión:** Ver [`docs/GUION_SUSTENTACION.md`](./docs/GUION_SUSTENTACION.md).
+- **PPTX oficial en Google Drive:** `DESARROLLO DE UN SISTEMA ROBÓTICO COOPERATIVO INSPIRADO EN INSECTOS PARA EL MONITOREO EN ESPACIOS DE DIFÍCIL ACCESO.pptx` — File ID `1pHVCmf1w8JOzB1XpiyYtvkqEMrtrL-Ip` (122 láminas, propietario `alesky.alcarraz@utec.edu.pe`; descargar con plugin `gdrive` por ser archivo Office `.pptx`).
+- **Observaciones clave de coherencia (`Slides 1–5` vs. Overleaf):**
+  1. `Slide 1` (nota del asesor): vigilar el nivel de *"autonomía"* y *"cooperativo"*; priorizar la validación.
+  2. `Slide 2` (Problemática): resumir el bloque de texto en 3 viñetas con cifras ($\text{O}_2 < 19.5\%$, $\text{CO} = 25\text{ ppm}$ TWA vs. $\ge 1200\text{ ppm}$ IDLH, Yanaquihua 2023) y llamadas `[1]`–`[4]` alineadas a `Fig. 1–3`.
+  3. `Slide 3` (Objetivos): retirar *"unidades autónomas"* y *"en minería subterránea"* para igualar a `capitulo1NEW1.tex` (*"dos unidades"*, *"espacios de difícil acceso"*), y actualizar los porcentajes de avance (`70%`, `80%`, `20%`).
+  4. `Slide 4` (Alcances): corregir typos `"enornos"` → `"entornos"` y `"bio inspirado"` → `"bioinspirado"`; recalcar ausencia de sellado IP65 (IEC 60529) y certificación IEC 60079.
+  5. `Slide 5` (Estado del arte): corregir citas `[1, 2]` / `[3, 4]` a `[5, 6]` / `[7, 8]` / `[9]`, reemplazar `"UGV base"` por **Hexápodo primario** y acotar validación a $\text{CO}$ y etanol/combustibles.
+  6. `Slide 11` (`REQ-MEC-01..07`): aclarar que `qmax ≤ 2.0 rad/s` corresponde a la **velocidad articular máxima** ($\dot{q}_{\max}$) y exponer la tabla en 3 bloques (geometría `01–02`, dinámica `03–05`, manufactura/costo `06–07`).
+- **Presupuesto consolidado de referencia para defensa (Cap. 9):** $\text{S/ }4{,}738.00\text{ PEN}$ ($\approx \$1{,}263.47\text{ USD}$).

@@ -89,6 +89,11 @@ RedaccionTesis/
 └── tesis_overleaf/            ← [Git de Overleaf] Documento LaTeX oficial sincronizado
 ```
 
+### 🔗 Repositorio Externo de Alfredo (Control, Electrónica U2 y Mecánica CAD)
+- **URL oficial (GitHub):** `https://github.com/FFrank456/Tesis_hexapodo.git` (usuario `FFrank456`).
+- **Contenido:** Bóveda Obsidian con documentación técnica (`05-documentacion/`), rediseño mecánico/Fusion 360 (`01-mecanica/`), PCBs `MOD_DRV` y `PCBicho` (`02-electronica/`), firmware `pata_MOD_DRV`, `prueba_can`, `diag_placa`, `ensayo_torque_N20` y cinemática (`03-control/`).
+- **Cómo consultarlo en cualquier chat:** Si existe la copia local en `C:\Users\ASUS\.gemini\antigravity\brain\1c987acd-798f-4daa-86e4-0e0ec8d9a00f\scratch\Tesis_hexapodo`, actualizarla con `git pull origin main` antes de leer; si no existe, clonarla en el directorio `scratch/` de la sesión activa desde `https://github.com/FFrank456/Tesis_hexapodo.git`.
+
 ---
 
 ## 🛠️ Directrices de Redacción y Asistencia Técnica
@@ -97,6 +102,7 @@ Cuando el usuario solicite redactar, corregir, ampliar o estructurar secciones d
 1. **Mantener rigor académico e ingenieril:** Citar y basar los argumentos en las metodologías **VDI 2206**, **ISO/IEC/IEEE 29148** y **VDI 2225 Blatt 3**, y en el marco legal peruano (**D.S. 024-2016-EM**).
 2. **Consistencia técnica:** No contradecir los componentes seleccionados (ej. Raspberry Pi 5 con Pololu Mini Maestro para el primario; 6x ESP32 con DRV8876 y motores N20 para el secundario).
 3. **Tono y formato:** Estilo formal técnico en español, alineado con el estándar de tesis de la carrera de Ingeniería Mecatrónica de UTEC.
+4. **Formato obligatorio de tablas en LaTeX (Overleaf):** Usar siempre `\begin{table}[H]` (para fijar posición sin mezclarse con el texto), colocar `\caption{...}` y `\label{...}` **en la parte superior** de la tabla (antes de `\begin{tabularx}`), y compactar el interlineado interno con `\linespread{1.0}\selectfont\footnotesize` y `\renewcommand{\arraystretch}{1.15}` para anular el `\setstretch{1.5}` global y evitar cortes al final de la hoja.
 
 ---
 
@@ -264,6 +270,20 @@ Esta sección documenta la operación concurrente en tiempo real del subsistema 
 2. **Robustez ante Cámara Desconectada y Conexión en Caliente (*Hot-Plug*):**
    - *Causa:* Si la cámara no estaba conectada al arrancar, el endpoint `/stream` entraba en espera pasiva sin despachar bytes, provocando un *timeout* en el cliente Python (3.5 s) y bloqueando permanentemente el semáforo `s_stream_client` (`503 Service Unavailable`).
    - *Solución:* Implementación de un **cuadro de espera (*Standby Frame*) JPEG estándar de 16x16 px (631 bytes) a 2 Hz**. Esto responde `HTTP 200 OK` de inmediato, mantiene activo el canal, libera memoria si el cliente se desconecta, y permite la conmutación instantánea al video real en cuanto se enchufa la cámara al puerto USB nativo, sin que el sensor de gas ni el servidor se interrumpan en ningún momento.
+
+### 4. Herramientas de Análisis y Graficación de Ensayos Integrados (Python y MATLAB)
+- **Problemática Resuelta:** Los scripts de graficación previos en `pruebas/sensor_gas/` exigían columnas de ensayos individuales de gas y fallaban por incompatibilidad de encabezados (`KeyError` o `formato desconocido`) con los CSVs integrados de cámara y gas.
+- **Herramientas Implementadas:**
+  - **Script Python unificado:** [`graficar_camara_gas.py`](file:///c:/Users/ASUS/OneDrive/Escritorio/Todo/Propio/Agentes_Antigravity/RedaccionTesis/pruebas/integradas_camara_gas/graficar_camara_gas.py)
+    - Autodetecta y procesa tanto `telemetria_camara_gas_*.csv` (PC, $\approx 20\text{ Hz}$) como `registro_mision_hexapodo.csv` (RPi 5, $\approx 5\text{ Hz}$).
+    - Genera figuras analíticas de 3 paneles (Voltajes $V_{\text{raw}}, V_{\text{med}}, V_{\text{ema}}$ con saturación ADC, Resistencia $R_s$ vs $R_0$, y Ratio $R_0/R_s$ e Intensidad de Gas $\%$ con umbrales normativos de minería D.S. 024-2016-EM).
+    - Exporta automáticamente imágenes a 300 DPI (`*_analisis.png`) con métricas clave (pico de voltaje, $R_0/R_s$ máx, duración y frecuencia de muestreo).
+  - **Lanzadores de un clic (.bat):** [`iniciar_graficador_camara_gas.bat`](file:///c:/Users/ASUS/OneDrive/Escritorio/Todo/Propio/Agentes_Antigravity/RedaccionTesis/pruebas/integradas_camara_gas/iniciar_graficador_camara_gas.bat) y [`graficar_datos_camara_gas.bat`](file:///c:/Users/ASUS/OneDrive/Escritorio/Todo/Propio/Agentes_Antigravity/RedaccionTesis/graficar_datos_camara_gas.bat).
+  - **Script MATLAB:** [`graficar_camara_gas.m`](file:///c:/Users/ASUS/OneDrive/Escritorio/Todo/Propio/Agentes_Antigravity/RedaccionTesis/pruebas/integradas_camara_gas/graficar_camara_gas.m)
+    - Selección interactiva con `uigetfile`, parsing flexible con `readtable`, sincronización de ejes con `linkaxes([ax1, ax2, ax3], 'x')`, doble eje con `yyaxis` y exportación vectorial/rasterizada a 300 DPI con `exportgraphics`.
+- **Ensayos Históricos Validados y Graficados:**
+  - [`telemetria_camara_gas_1793834892_analisis.png`](file:///c:/Users/ASUS/OneDrive/Escritorio/Todo/Propio/Agentes_Antigravity/RedaccionTesis/pruebas/integradas_camara_gas/telemetria_camara_gas_1793834892_analisis.png): 3,091 muestras a $19.49\text{ Hz}$, $V_{\text{pico}} = 3.142\text{ V}$, $R_0/R_s = 2.07\text{x}$, $I_{\text{gas}} = 51.8\%$.
+  - [`registro_mision_hexapodo_analisis.png`](file:///c:/Users/ASUS/OneDrive/Escritorio/Todo/Propio/Agentes_Antigravity/RedaccionTesis/pruebas/integradas_camara_gas/registro_mision_hexapodo_analisis.png): 782 muestras a $4.98\text{ Hz}$, $V_{\text{pico}} = 3.142\text{ V}$, $R_0/R_s = 2.41\text{x}$, $I_{\text{gas}} = 58.5\%$.
 
 ---
 
@@ -804,3 +824,145 @@ Se ejecutaron tres estudios estáticos lineales con elementos tetraédricos para
 3. **Pilkey, W. D., Pilkey, D. F., & Bi, Z. (2020).** *Peterson's Stress Concentration Factors* (4th ed.). John Wiley & Sons.
 4. **Norton, R. L. (2020).** *Diseño de Máquinas: Un enfoque integrado* (5.ª ed.). Pearson.
 5. **Young, W. C., Budynas, R. G., & Sadegh, A. M. (2012).** *Roark's Formulas for Stress and Strain* (8th ed.). McGraw-Hill.
+
+---
+
+## 🧩 Bitácora de Diseño CAD e Impresión 3D: Acople Integrado de Percepción y Comunicaciones (ESP32-S3 + Cámara UVC + MiCS-5524 + CAN)
+
+Esta sección registra las dimensiones físicas reales medidas con calibrador, la evolución de los soportes imprimibles en PLA diseñados en Autodesk Fusion 360 y los entregables validados en `C:\Users\ASUS\OneDrive\Escritorio\Todo\Universidad\2026-2\Tesis 2\VersionesAcopleCamGas`.
+
+### 1. Dimensiones Físicas Verificadas de los Módulos Electrónicos
+1. **Controlador `ESP32-S3` (`Sparkle IoT XH-S3E N16R8`):**
+   - **Discrepancia CAD vs. Placa Física:** El modelo STEP de referencia (`ESP32-S3-DEVKITC-1-N8R2`) mide `25.40 mm` de ancho, mientras que la placa física real mide **`28.00 mm`** de ancho.
+   - **Criterio de Diseño:** Canal interno de **`28.80 mm`** (`0.40 mm` de holgura por lado), acceso trasero/lateral completamente abierto para las 2 hileras de 22 pines y conectores Dupont, `+15.0 mm` / despeje superior libre para conectores USB-C, cavidad de aire bajo la antena PCB (`2.4 GHz`) y ventana frontal para visualizar el **LED RGB `WS2812` (`GPIO 48`)** y acceder al botón **`BOOT`**.
+2. **Cámara Mini USB Type-C UVC (`Camara_Mini_UVC`, levantada de mediciones con calibrador):**
+   - **Envolvente Total:** `10.40 × 29.20 × 6.60 mm` (PCB `10.40 × 28.20 × 1.10 mm`, bloque sensor+DSP `8.50 × 8.50 mm` con lente `Ø7.60 mm`, conector USB-C hembra `8.90 × 7.30 × 3.20 mm`).
+   - **Criterio de Diseño:** Riel deslizante en C de `10.90 mm` de ancho interno con lente frontal despejado y rebaje superior amplio (`≥ 13.6 × 7.5 mm`) para enchufar cables USB-C OTG sin interferir con el ESP32-S3.
+3. **Sensor de Gases `MiCS-5524` (`Adafruit_MiCs_5524_breakout`):**
+   - **PCB:** `12.72 × 19.07 × 1.62 mm`, 2× taladros M2.5 (`Ø2.5 mm`, separación `7.62 mm`) y fila de 4 pines (`5V, GND, A0, EN`).
+   - **Criterio de Diseño:** Cuna con `0.30 mm` de holgura perimetral, malla metálica MEMS expuesta hacia el frente, 2× perforaciones piloto M2.5 (`Ø2.40 mm`) y ventana pasante trasera (`5.20 × 11.90 mm` con embudo) para cabezales rectos y Dupont `1×4`.
+4. **Módulo Transceptor CAN `SN65HVD230` (`Modulo_CAN_SN65HVD230`):**
+   - **PCB:** `16.40 × 14.50 × 1.60 mm`, 2× taladros M2.5 (`Ø2.5 mm`, separación `9.50 mm`), cabezal de 6 pines y componentes SMD traseros (`Chip_SN65HVD230`, resistencias y capacitor).
+   - **Criterio de Diseño:** Cuna deslizante en C lateral (`0.30 mm` de holgura), túnel trasero para SMD con techo autoportante a `45°`, 2× perforaciones piloto M2.5 (`Ø2.40 mm`) y zona de pines (`X ≥ 25.50 mm`) 100% abierta por ambos lados para ruteo hacia el ESP32-S3.
+
+### 2. Evolución de Versiones del Soporte (Preservadas en Fusion 360)
+| Versión | Componente en Fusion 360 | Configuración y Alcance | Volumen / Dimensiones | Estado / Archivos Clave |
+| :--- | :--- | :--- | :---: | :--- |
+| **V1** | `Soporte_Montaje_L` | Montaje en **L** (ESP32 horizontal, cámara vertical, sensor gas frontal). | `43.85 cm³` | `Soporte_Montaje_L_Imprimible.stl` / `.3mf` |
+| **V2** | `Soporte_Montaje_L_V2` | Igual torre frontal de V1; cuna ESP32 ensanchada a `28.80 mm` y alargada `+15 mm` para USB-C. | `46.94 cm³` | `Soporte_Montaje_L_V2_Imprimible.stl` / `.3mf` |
+| **V3** | `Soporte_Montaje_V3` | Nueva disposición **vertical sobre base plana `XY`** (ESP32 + Cámara + MiCS-5524), 4× M3, ventana `WS2812`/`BOOT`. | `26.02 cm³` (`56.0 × 30.0 × 71.0 mm`) | `Soporte_Montaje_V3_Imprimible.stl` / `.3mf` |
+| **V4** | `Soporte_Montaje_V4` | Versión vertical base `XY` que integra los **4 módulos** (añade `Modulo_CAN_SN65HVD230`), 4× M3 con acceso vertical libre (`X = +32.50 mm`). | `28.50 cm³` (`62.5 × 30.0 × 71.0 mm`) | `Soporte_Montaje_V4_Imprimible.stl` / `.3mf`, `Ensamble_Montaje_V4_ESP32_Cam_Gas_CAN.step` / `.f3d` |
+
+- **Validación Geométrica e Imprimibilidad (V4):** `0` interferencias contra los **314 cuerpos** electrónicos (`analyzeInterference`) y `0.0 mm³` de colisión en trayectorias de inserción/conectores; malla estanca (`watertight = True`, `2012` triángulos, normales hacia afuera) validada con `check3mf.py`, imprimible directo sobre la base `XY` sin soportes.
+- **Buenas Prácticas Fusion 360 / 3MF:** Verificar y capturar `design.snapshots.hasPendingSnapshot` (`design.snapshots.add()`) antes de crear nuevos componentes para no revertir movimientos del usuario; empaquetar `.3mf` con `make3mf.py --bed 256` desde el directorio de salida.
+
+---
+
+## 🤝 Clasificación Académica y Alcance del Sistema Cooperativo (Memoria de Redacción y Defensa)
+
+Esta sección fija la clasificación oficial del sistema frente a la literatura de robótica multirrobot, válida para cualquier chat o redacción futura:
+
+- **Clasificación Oficial:** **Sistema robótico cooperativo heterogéneo de percepción distribuida, con conciencia espacial (*aware*) y coordinación débil**.
+- **Comportamiento Operativo Real Confirmado (Alcance Actual):**
+  1. **Conciencia espacial mutua (*Awareness*):** El hexápodo primario **sí conoce la ubicación del secundario** a partir de las imágenes monoculares que este le envía por Wi-Fi, haciéndolas coincidir con el mapa 3D que genera en `RTAB-Map` (relocalización visual).
+  2. **Sensado cooperativo y alertas:** El secundario se limita a adquirir y transmitir video UVC y lecturas de gases (`MiCS-5524`), enviando un **mensaje de alerta** cuando una zona supera los umbrales de $\text{ppm}$ riesgosos para la salud humana (D.S. N° 024-2016-EM).
+  3. **Registro de gas vs. mapa 3D:** Por el momento, la Raspberry Pi 5 guarda la telemetría de gas en un **CSV independiente** sin cruzar ni proyectar automáticamente las concentraciones sobre el mapa 3D de `RTAB-Map`.
+  4. **Nivel de coordinación:** No existe replanificación autónoma conjunta de trayectorias ni actuación física automática del primario ante las lecturas del secundario (**coordinación débil / supervisada**).
+- **Fuentes Académicas de Sustento:**
+  - *Cao, Fukunaga & Kahng (1997)* (`Autonomous Robots`): objetivo común imposible para un solo robot.
+  - *Dudek et al. (1996)* (`Autonomous Robots`): taxonomía de equipo heterogéneo mínimo ($n=2$).
+  - *Iocchi, Nardi & Salerno (2001)* (`Springer LNCS`): ejes *cooperación*, *conciencia (awareness)* y *coordinación (débil)*.
+  - *Arai, Pagello & Parker (2002)* (`IEEE TRA`): *cooperative sensing*.
+  - *Yan, Jouandeau & Chérif (2013)* (`IJARS`): cooperación vs. coordinación.
+  - *Parker, Rus & Sukhatme (2016)* (`Springer Handbook of Robotics`): sistemas cooperativos heterogéneos asimétricos.
+  - *Rizk, Awad & Tunstel (2019)* (`ACM Computing Surveys`): cooperación heterogénea basada en descomposición de tareas y percepción cooperativa.
+- **Documentación en Notion:** Registrado en `Universidad / 2026-2 / Tesis 2 / Definiciones` (ID: `42328ed0-9985-8030-9f99-dbf33055822d`).
+
+---
+
+## 🧪 Bitácora de Pruebas y Calibración del Sensor MQ-9 (Arduino Nano + Raspberry Pi 5)
+
+Esta sección consolida las mejoras de firmware, flujo de adquisición en Raspberry Pi 5 y criterios experimentales validados para las pruebas del sensor **MQ-9** del hexápodo primario:
+
+### 1. Actualización de Firmware (`pruebas/sensor_gas/firmware_mq9_corriente_nano/firmware_mq9_corriente_nano.ino`)
+- **Persistencia en EEPROM:** Guarda `r0_gas` y `v0_gas` con firma `magic = 0x4D513931UL`, evitando recalibraciones accidentales ante reinicios y manteniendo la referencia basal en aire limpio.
+- **Filtrado Digital en Tiempo Real:** Se integró sobre `v_gas` un filtro de **Mediana móvil ($N=5$)** seguido de un **Filtro Exponencial EMA ($\alpha = 0.20$)**, eliminando el ruido impulsivo sin perder respuesta transitoria.
+- **Eliminación de Banda Muerta (LOD):** Se retiró el umbral mínimo de `9.20` y se aplicó tara basal (`PPM_BASE_ALCOHOL`, `PPM_BASE_CO`), logrando que `ppm_alc` arranque en `0.0` en aire limpio (`gas_v ≈ 0.157 V`) y registre de inmediato cualquier incremento de gas.
+- **Formato de Telemetría CSV (`gas.csv`, 20 Hz / 50 ms):**
+  `fecha_hora_rpi,tiempo_nano_ms,gas_v,gas_raw,gas_ratio,rs_r0,ppm_alc,ppm_co,gas_alerta`
+
+### 2. Adquisición en Raspberry Pi 5 (`alesky@10.42.0.1`) y Concurrencia
+- **Operación concurrente:** El Arduino Nano envía telemetría por `/dev/ttyUSB0` de forma independiente, permitiendo registrar `gas.csv` mientras la Raspberry Pi 5 ejecuta procesos de cámara sin interferencia.
+- **Script de medición inmediata:** En la RPi se habilitó `~/iniciar_medicion_inmediata.sh`, que lanza `telemetria_nano` con `min_session_s:=0.0` para guardar automáticamente sesiones cortas o manuales en `~/datos_telemetria/ultima_medicion/gas.csv`.
+- **Sincronización horaria previa:** Para pruebas comparativas entre sensores, sincronizar previamente el reloj de la RPi desde PowerShell (`date -s '@$unix'`).
+
+### 3. Herramientas de Visualización y Post-Procesamiento
+- **Visor unificado Python (`pruebas/sensor_gas/`):** [`graficar_telemetria_rpi.py`](file:///c:/Users/ASUS/OneDrive/Escritorio/Todo/Propio/Agentes_Antigravity/RedaccionTesis/pruebas/sensor_gas/graficar_telemetria_rpi.py) y [`graficar_datos_rpi.bat`](file:///c:/Users/ASUS/OneDrive/Escritorio/Todo/Propio/Agentes_Antigravity/RedaccionTesis/graficar_datos_rpi.bat) soportan `gas.csv`, `corriente.csv`, CSVs del MiCS-5524 y CSVs de corriente de PC.
+- **Análisis en MATLAB:**
+  - Lectura segura de encabezados con `readtable(..., 'Delimiter', ',', 'VariableNamingRule', 'preserve', 'TextType', 'string')`.
+  - Para CSVs antiguos sin filtrado en firmware, aplicar **EMA ($\alpha = 0.20$)** post-hoc en MATLAB sobre `ppm_alc` y `gas_v`.
+  - Alineación por umbral de detección ($t = 0\text{ s}$ al iniciar la subida), recorte automático hasta $+3\text{ s}$ tras caer la señal, y comparación multi-archivo configurable con fin en registro más corto (`'min'`) o más largo (`'max'`).
+
+### 4. Criterio Químico de Ensayos: Etanol vs. Alcohol Isopropílico
+- **Calibración del firmware:** Las constantes `A_ALCOHOL` y `B_ALCOHOL` del MQ-9 están ajustadas para **etanol** ($\text{C}_2\text{H}_5\text{OH}$), no para **isopropanol** ($\text{C}_3\text{H}_7\text{OH}$).
+- **Diferencia física:** Aunque el $\text{SnO}_2$ responde a ambos vapores reductores, presentan distinta cinética de oxidación superficial y distinta presión de vapor ($\approx 5.9\text{ kPa}$ en etanol vs. $\approx 4.4\text{ kPa}$ en isopropílico a $20\,^\circ\text{C}$).
+- **Regla de laboratorio:** No mezclar pruebas de etanol e isopropílico en la misma serie comparativa (ej. ensayos por distancia). Si se emplea isopropílico, analizar `rs_r0` / `gas_v` o reportar `ppm_alc` explícitamente como concentración *etanol-equivalente*.
+
+---
+
+## 📝 Registro de Auditoría Documental y Sincronización Overleaf — Sensado de Gases (29/11/2026)
+
+- **Filtrado Digital Real (Cascada, NO paralelo):** Confirmado en los 3 firmwares (`V2_firmware_esp32_camara_gas_luz.c`, `firmware_mics5524.ino`, `firmware_mq9_corriente_nano.ino`) que el acondicionamiento opera en **cascada**: `v_raw` $\to$ Mediana móvil ($N=5$) $\to$ `v_med` $\to$ EMA ($\alpha=0.20$) $\to$ `v_ema`. Se sincronizó esta corrección en **Overleaf** (commit `84e6105` en `main`) en `capitulo3NEW1.tex`, `capitulo6NEW1.tex` y `capitulo7NEW1.tex`.
+- **Distribución MQ-9 (Primario) vs. MiCS-5524 (Secundario):** En Cap. 6 figuran ambos sensores; en Cap. 7 el 100% de los resultados experimentales y las 3 figuras en `tesis_overleaf/images/` (`secundario_gas_mics5524.png`, `secundario_gas_filtros_10cm.jpg`, `secundario_gas_distancias.jpg`) corresponden al **MiCS-5524 (Secundario)**. Las 2 gráficas analíticas del **MQ-9** (`fig1_curva_sensibilidad_mq9_original.png`, `grafica_regresion_mq9_datasheet.png`) siguen en `pruebas/sensor_gas/firmware_mq9_corriente_nano/`.
+- **Guía de defensa teórica completa:** Consolidada en la **Sección 16** de [`CONTEXTO_TESIS.md`](./CONTEXTO_TESIS.md).
+
+### 5. Resultados Experimentales y Publicación en Overleaf (29/11/2026 — Commit `d53c8a8`)
+- **Exportación de gráficas para LaTeX:** Evitar `.fig` (solo editable en MATLAB) y `.png` de baja resolución; exportar desde MATLAB en **PDF vectorial** (`exportgraphics(fig, 'nombre.pdf', 'ContentType', 'vector')`) o PNG $\ge 300\text{ DPI}$ con fuente legible.
+- **Comparativa de filtros en MATLAB (Prueba 5 cm sin filtro en firmware):** Raw (rojo, pico $2.77\text{ ppm}$), Media móvil $N=5$ (naranja, $2.70\text{ ppm}$) y EMA $\alpha=0.20$ (verde, $2.61\text{ ppm}$, desfase $\approx 0.2\text{ s}$). Ventana recomendada: $1\text{ s}$ previo al inicio hasta $2\text{ s}$ tras finalizar la detección.
+- **Ensayos de distancia con etanol (5, 10 y 15 cm, firmaware con Mediana + EMA + tara):**
+  - **5 cm:** Pico $17.1\text{ ppm}$ en $t = 1.9\text{ s}$, $V_{\max} = 0.184\text{ V}$ ($\Delta V = +27\text{ mV}$ sobre base $\approx 0.157\text{ V}$).
+  - **10 cm:** Pico $2.9\text{ ppm}$ en $t = 4.0\text{ s}$ ($-83\%$ respecto a 5 cm), $V_{\max} = 0.162\text{ V}$ ($\Delta V = +5\text{ mV}$).
+  - **15 cm:** Pulso inicial $\approx 3.5\text{ ppm}$ ($1.5\text{ s}$) y repunte tardío de $4.7\text{ ppm}$ en $t = 16.3\text{ s}$, $V_{\max} = 0.165\text{ V}$ ($\Delta V = +8\text{ mV}$), atribuido a advección por corrientes de aire en laboratorio.
+  - En todo el rango, el MQ-9 opera sin saturación del ADC de 10 bits ($0.156\text{–}0.184\text{ V} \ll 5.00\text{ V}$), con escalones visibles de cuantización de $\sim 1\text{ mV}$ a bajas concentraciones.
+- **Integración en Overleaf (`tesis_overleaf/`):**
+  - `secciones/capitulo6NEW1.tex`: Añadida descripción de Mediana ($N=5$) + EMA ($\alpha=0.20$), EEPROM y tara basal sin banda muerta en el apartado del MQ-9.
+  - `secciones/capitulo7NEW1.tex`: Añadida `\subsection{Validación experimental del sensor MQ-9 en el hexápodo primario}` (`\label{subsec:resultados_gas_primario}`) con las 3 figuras (`images/primario_gas_filtros_5cm.png`, `images/primario_gas_voltaje_distancias.png`, `images/primario_gas_ppm_distancias.png`).
+
+
+---
+
+## 🏗️ Bitácora de Análisis Estructural por Elementos Finitos (FEA — Fusion 360 y SimScale)
+
+Esta sección consolida la metodología, propiedades conservadoras FDM, resultados numéricos y ubicación en capítulos del análisis estructural de las patas de ambos hexápodos (noviembre 2026):
+
+### 1. Metodología y Justificación Cuasi-Estática (Sin Modelo Dinámico Completo)
+- **Criterio de Froude ($Fr \ll 1$):** A velocidad máxima de marcha del hexápodo secundario ($v \le 0.08\text{ m/s}$, $L \approx 0.15\text{ m}$), $Fr = \frac{v^2}{g L} \approx 0.0043 \ll 1$. Las fuerzas inerciales de cada eslabón ($\approx 0.006\text{ N}$) son despreciables ($< 0.1\%$) frente al peso del chasis ($\approx 4 - 6\text{ N}$).
+- **Formulación adoptada (VDI 2206):** Análisis **cuasi-estático lineal** en marcha en trípode (3 patas de apoyo simultáneo) con factor de amplificación dinámica $k_d = 1.50$:
+  $$F_z = k_d \cdot \frac{M_{\text{total}} \cdot g}{3}$$
+  - Secundario ($M \approx 1.2\text{ kg}$): $F_z \approx 6.0\text{ N}$ (se evaluó también con $8.0\text{ N}$ como margen de sobrecarga / $1.6\text{ kg}$ y $20.0\text{ N}$ en pruebas extremas).
+  - Primario ($M \approx 3.0\text{ kg}$): $F_z \approx 15.0\text{ N}$.
+- **Buenas prácticas FEA validadas:** Simular la pata **sin motores metálicos** (sustituidos por restricciones fijas en la coxa), usar **Vectores `(0, 0, Fz)`** para garantizar $90^\circ$ exactos respecto al eje Z, usar *Limitar destinos* o cara dividida en la punta (huella circular), y limpiar interferencias/micro-agujeros mediante el entorno **Simplificar** de Fusion (o *Small feature suppression* `0.1 mm` en SimScale).
+
+### 2. Propiedades Mecánicas Conservadoras para Impresión 3D FDM
+| Propiedad | **PLA (FDM)** | **PETG (FDM)** | Notas |
+| :--- | :---: | :---: | :--- |
+| **Densidad ($\rho$)** | `1.24 g/cm³` | `1.27 g/cm³` | Estándar de filamento. |
+| **Módulo de Young ($E$)** | `2.7 GPa` (`2700 MPa`) | `2.1 GPa` (`2100 MPa`) | PETG flecta más pero es más dúctil y tenaz entre capas. |
+| **Coeficiente de Poisson ($\nu$)** | `0.36` | `0.38` | Polímeros termoplásticos. |
+| **Límite elástico ($\sigma_y$)** | **`30.0 MPa`** | **`35.0 MPa`** | Castigado respecto al filamento virgen por anisotropía FDM. |
+| **Resistencia tracción (UTS)** | `40.0 MPa` | `45.0 MPa` | En Fusion, PETG se crea duplicando `Plástico PET` en *Favoritos*. |
+
+### 3. Resultados Clave Obtenidos (Carpeta `Análisis estructural/`)
+- **Hexápodo Primario (SimScale — PLA, arquitectura *Chipo*):**
+  - **Von Mises máximo:** **`19.73 MPa`** (en la punta distal de apoyo / sensor de contacto; sin singularidad).
+  - **Factor de seguridad mínimo:** **`FS = 1.52`** frente a PLA FDM (`30 MPa`) y **`FS = 2.53`** frente a PLA estándar (`50 MPa`).
+  - **Esfuerzo nominal:** `> 95%` del volumen (coxa, tibia y fémur) trabaja por debajo de **`1.2 MPa`** (escala acotada `0 – 2 MPa`), con concentraciones locales en la articulación rodilla y el apoyo distal.
+- **Hexápodo Secundario — Diseño 2 (Fusion 360 — Plástico PET, `8.0 N` normal `+Z`, radio `0.336 mm`):**
+  - **Postura extendida:** Desplazamiento máx. **`19.01 mm`**, rigidez equivalente **`0.421 N/mm`**, pico puntual `435.21 MPa` (`FS = 0.125`, singularidad numérica en arista viva de coxa; cuerpo de eslabones en azul).
+  - **Postura retraída:** Desplazamiento máx. **`11.18 mm`** (**`-41.2%`** menos deflexión), rigidez equivalente **`0.715 N/mm`** (**`+70%`** más rígida), pico puntual `497.48 MPa` (`FS = 0.109`, malla mínima 10% vs 20% confirmando singularidad en arista fija).
+- **Hexápodo Secundario — Diseño 1 (Fusion 360 — ABS `20 MPa`, postura vertical, `20 N` sobrecarga):**
+  - Von Mises máx. **`30.04 MPa`**, desplazamiento máx. **`18.67 mm`**, `FS = 0.666`.
+- **Imágenes exportadas (`1920 × 905 px`):**
+  - `Diseño2/VonMises_Extendida_8N.png`, `Diseño2/VonMises_Retraida_8N.png`, `Diseño2/Desplazamiento_Extendida_8N.png`, `Diseño2/Desplazamiento_Retraida_8N.png`.
+  - `Diseño1/VonMises_Diseno1_20N.png`, `Diseño1/Desplazamiento_Diseno1_20N.png`, `Diseño1/FactorSeguridad_Diseno1_20N.png`.
+- **Ubicación en la tesis:** Planteamiento y parámetros en **Cap. 6** (*Subsistema mecánico*); tablas comparativas, mapas FEA y análisis de singularidades en **Cap. 7** (*Resultados preliminares*); informes HTML completos en **Anexos**.
